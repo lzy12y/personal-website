@@ -1,0 +1,101 @@
+---
+import { render } from 'astro:content';
+import Gallery from './Gallery.astro';
+
+interface Props {
+  entry: any;
+  slug: string;
+}
+const { entry, slug } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const year = d.date instanceof Date ? d.date.getFullYear() : '';
+const gallery = d.gallery ?? [];
+const vtName = `work-hero-${slug}`;
+---
+
+<article class="entry">
+  {/* (a) 全屏主图 */}
+  <section class="entry-hero">
+    <div class="entry-hero__media" transition:name={vtName}>
+      <div class="plate" data-label="主图 / HERO"></div>
+      {d.hero && <img src={d.hero} alt={d.title} onerror="this.remove()" />}
+    </div>
+    <div class="entry-hero__caption wrap">
+      <span class="index-num">{year}</span>
+      <h1 class="display entry-hero__title">{d.title}</h1>
+      {d.role && <p class="marginalia">{d.role}</p>}
+    </div>
+  </section>
+
+  {/* (b) 文字介绍 */}
+  <section class="entry-body wrap" data-reveal>
+    {d.summary && <p class="entry__lead">{d.summary}</p>}
+    <div class="prose"><Content /></div>
+  </section>
+
+  {/* (c) 几何图阵（仅当有 gallery） */}
+  {gallery.length > 0 && (
+    <section class="entry-gallery wrap">
+      <div class="section-head">
+        <span class="index-num">图纸 / DRAWINGS</span>
+        <span class="marginalia">几何排布 · 黄金比</span>
+      </div>
+      <Gallery images={gallery} />
+    </section>
+  )}
+
+  {/* (d) 视频尾窗（仅当有 video） */}
+  {d.video && (
+    <section class="entry-video wrap" data-reveal>
+      <div class="section-head">
+        <span class="index-num">影像 / FILM</span>
+        <span class="marginalia">动态呈现</span>
+      </div>
+      <video class="entry-video__player" src={d.video} controls preload="metadata"></video>
+    </section>
+  )}
+
+  <div class="wrap entry-foot">
+    <a class="back" href="/works">&larr; 返回作品</a>
+  </div>
+</article>
+
+<style>
+  .entry { padding-top: 64px; }
+
+  /* (a) 全屏主图 */
+  .entry-hero { position: relative; }
+  .entry-hero__media { position: relative; height: 88vh; overflow: hidden; background: var(--bg-2); }
+  .entry-hero__media .plate { position: absolute; inset: 0; border: 0; }
+  .entry-hero__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .entry-hero__caption {
+    position: absolute; left: 0; right: 0; bottom: var(--s4);
+    display: flex; flex-direction: column; gap: 0.5rem;
+    text-shadow: 0 2px 30px rgba(0,0,0,0.65);
+  }
+  .entry-hero__title { margin: 0; font-size: clamp(1.6rem, 1rem + 3vw, 3.4rem); }
+
+  /* (b) 文字介绍 */
+  .entry-body { padding-block: var(--s6) var(--s5); max-width: 1000px; }
+  .entry__lead {
+    font-size: clamp(1.2rem, 1rem + 1vw, 1.8rem);
+    max-width: 34ch; margin-bottom: var(--s4); color: var(--ink);
+  }
+  .prose { max-width: 64ch; }
+  .prose :global(p) { margin-bottom: 1.3em; }
+  .prose :global(a) { color: var(--accent); border-bottom: 1px solid color-mix(in oklch, var(--accent) 40%, transparent); }
+  .prose :global(h2), .prose :global(h3) { margin: 1.6em 0 0.6em; }
+
+  /* (c) 图阵 */
+  .entry-gallery { padding-block: var(--s5); }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--s4); }
+
+  /* (d) 视频 */
+  .entry-video { padding-block: var(--s5) var(--s6); }
+  .entry-video__player { width: 100%; background: #000; border: 1px solid var(--line-soft); }
+
+  .entry-foot { padding-block: var(--s5); }
+  .back { color: var(--ink-dim); letter-spacing: 0.04em; transition: color 0.3s ease; }
+  .back:hover { color: var(--accent); }
+</style>

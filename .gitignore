@@ -1,0 +1,14 @@
+# build output
+dist/
+# deps
+node_modules/
+# astro generated types
+.astro/
+# os / editor
+.DS_Store
+*.log
+# 优化后图片/视频随仓库自包含（public/media/ 纳入版本控制，一处 clone 即可部署）
+# 素材投递箱（用户原始素材暂存，处理完复制到 public/media 后此处可留可删）
+incoming/
+# 私人的工作记忆，不进公开仓
+.workbuddy/

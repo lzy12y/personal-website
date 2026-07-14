@@ -1,0 +1,64 @@
+---
+import Base from '../layouts/Base.astro';
+import Entry from '../components/Entry.astro';
+import MediaGrid from '../components/MediaGrid.astro';
+import { getCollection } from 'astro:content';
+
+// D2：导览卡封面 = 各板块「最新上传」（按日期最新一条）的封面图
+const latestCover = async (name: 'works' | 'ideas' | 'photography' | 'films') => {
+  const c = await getCollection(name);
+  if (!c.length) return undefined;
+  const top = [...c].sort((a, b) => b.data.date.getTime() - a.data.date.getTime())[0];
+  return top.data.hero ?? top.data.cover;
+};
+const entries = [
+  { href: '/works', title: '作品', index: '01', meta: '概念设计 · 图纸 / 视频', kind: 'image' as const, label: 'WORKS', cover: await latestCover('works') },
+  { href: '/ideas', title: '想法', index: '02', meta: '点子 · 短卡片', kind: 'image' as const, label: 'IDEAS', cover: await latestCover('ideas') },
+  { href: '/photography', title: '摄影', index: '03', meta: '镜头下的世界', kind: 'image' as const, label: 'PHOTO', cover: await latestCover('photography') },
+  { href: '/films', title: '影像', index: '04', meta: '现实录制的视频', kind: 'video' as const, label: 'FILMS', cover: await latestCover('films') },
+];
+---
+
+<Base>
+  <Entry />
+
+  {/* 占位滚动距离：仅在有 JS 且允许动效时占位，让 fixed 封面有退场空间 */}
+  <div class="cover-spacer" aria-hidden="true"></div>
+
+  <div class="index-content">
+    <section class="wrap hero" data-reveal>
+      <p class="eyebrow">杂食创作者 · 建筑设计 / 摄影 / 影像</p>
+      <h1 class="display hero__statement" data-parallax="0.05">
+        我用图纸、影像与镜头，<br />记录尚未建成，<br />与已经存在的世界。
+      </h1>
+      <p class="hero__sub marginalia">这里不是作品陈列柜，而是一种观看方式。向下，进入四个板块。</p>
+    </section>
+
+    <hr class="wrap rule" data-reveal />
+
+    <section class="wrap" data-reveal>
+      <div class="section-head">
+        <span class="index-num">索引 / INDEX</span>
+        <span class="marginalia">四个入口</span>
+      </div>
+      <MediaGrid items={entries} />
+    </section>
+  </div>
+</Base>
+
+<style>
+  .hero { padding-block: clamp(4rem, 2rem + 12vh, 12rem) var(--s5); }
+  .hero__statement { margin: var(--s3) 0 var(--s4); max-width: 20ch; }
+  .hero__sub { max-width: 42ch; }
+  .section-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: var(--s4); padding-top: var(--s4);
+  }
+
+  /* —— 封面滚动占位（与 Base 的 .js / 减弱动效规则配合） —— */
+  .cover-spacer { display: none; }
+  .js .cover-spacer { display: block; height: 100vh; }
+  @media (prefers-reduced-motion: reduce) {
+    .cover-spacer { display: none !important; }
+  }
+</style>

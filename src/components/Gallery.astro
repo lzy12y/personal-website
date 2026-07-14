@@ -1,0 +1,62 @@
+---
+// 黄金比例图阵：按图片数量自动分块，子块永远按 1 : 1.618 切分。
+// 1 图 → solo（满幅）；2 图 → duo（大 + 小）；≥3 图 → trio（一大 + 两小）后继续。
+interface Props {
+  images: string[];
+}
+const { images = [] } = Astro.props;
+
+type Row = { type: 'solo' | 'duo' | 'trio'; imgs: string[] };
+const rows: Row[] = [];
+let i = 0;
+while (i < images.length) {
+  const rem = images.length - i;
+  if (rem === 1) { rows.push({ type: 'solo', imgs: [images[i]] }); i += 1; }
+  else if (rem === 2) { rows.push({ type: 'duo', imgs: [images[i], images[i + 1]] }); i += 2; }
+  else { rows.push({ type: 'trio', imgs: [images[i], images[i + 1], images[i + 2]] }); i += 3; }
+}
+
+const labelFor = (n: number) => `图 ${String(n).padStart(2, '0')}`;
+---
+
+{
+  rows.map((row, ri) => (
+    <div class={`g-row g-row--${row.type}`}>
+      {row.imgs.map((src, k) => {
+        const n = ri * 3 + k + 1;
+        return (
+          <figure class="g-item" data-reveal style={`--rd:${(ri * 60 + k * 60)}ms`}>
+            <div class="plate" data-label={labelFor(n)}></div>
+            <img src={src} alt={`作品图 ${n}`} loading="lazy" onerror="this.remove()" />
+          </figure>
+        );
+      })}
+    </div>
+  ))
+}
+
+<style>
+  .g-row { display: grid; gap: var(--gutter); margin-bottom: var(--gutter); }
+  .g-row--solo { grid-template-columns: 1fr; }
+  .g-row--duo { grid-template-columns: 1.618fr 1fr; }       /* 黄金比 */
+  .g-row--trio { grid-template-columns: 1.618fr 1fr; grid-template-rows: 1fr 1fr; }
+
+  .g-item { position: relative; overflow: hidden; background: var(--bg-2); }
+  .g-item .plate { position: absolute; inset: 0; border: 0; }
+  .g-item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+  .g-row--solo .g-item { aspect-ratio: 3 / 2; }
+  .g-row--duo .g-item { aspect-ratio: 4 / 5; }
+  .g-row--trio .g-item:nth-child(1) { grid-row: 1 / 3; }    /* 左侧大图贯穿两行 */
+  .g-row--trio .g-item:nth-child(2),
+  .g-row--trio .g-item:nth-child(3) { aspect-ratio: 4 / 3; }
+
+  @media (max-width: 720px) {
+    .g-row--duo, .g-row--trio { grid-template-columns: 1fr; grid-template-rows: none; }
+    .g-row--trio .g-item:nth-child(1) { grid-row: auto; }
+    .g-row--solo .g-item,
+    .g-row--duo .g-item,
+    .g-row--trio .g-item:nth-child(2),
+    .g-row--trio .g-item:nth-child(3) { aspect-ratio: 3 / 2; }
+  }
+</style>

@@ -1,0 +1,141 @@
+---
+// 全局氛围层（美术馆夜场）
+// 三层固定叠加，pointer-events:none，不挡任何操作：
+//   1. vignette  暗角 —— 把视线收向中心"聚光"
+//   2. spotlight 跟随光标的柔光聚光（soft-light 混合，克制）
+//   3. grain     颗粒 —— SVG feTurbulence，立刻提升胶片/夜场质感
+// 交互脚本（Astro 自动打包、支持 TS）：聚光跟随、滚动揭示、轻微视差。
+---
+
+<div class="atm" aria-hidden="true">
+  <div class="atm__vignette"></div>
+  <div class="atm__spotlight"></div>
+  <div class="atm__grain"></div>
+</div>
+
+<style>
+  .atm { position: fixed; inset: 0; z-index: 900; pointer-events: none; }
+  .atm > div { position: absolute; inset: 0; }
+
+  .atm__vignette {
+    z-index: 1;
+    background: radial-gradient(125% 120% at 50% 40%, transparent 52%, oklch(7% 0 0 / 0.55) 100%);
+  }
+  .atm__spotlight {
+    z-index: 2;
+    /* 用 :root 上的 CSS 变量定位，View Transitions 跳页后 :root 不替换，光斑不丢 */
+    background: radial-gradient(circle 460px at var(--mx, 50%) var(--my, 50%), oklch(96% 0 0 / 0.18), transparent 62%);
+    mix-blend-mode: soft-light;
+    will-change: background;
+  }
+  .atm__grain {
+    z-index: 3;
+    opacity: 0.06;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .atm__spotlight { display: none; } /* 减弱动效：关掉跟随光，避免晃动不适 */
+  }
+</style>
+
+<script>
+  // ---------- 跟随光标的柔光聚光 ----------
+  // 关键：把坐标写进 :root 的 CSS 变量（--mx/--my），而非移动某个 DOM 元素。
+  // View Transitions 跳页时会替换 <body>，但 <html>(:root) 不会被替换，
+  // 变量持续存活，重新生成的 .atm__spotlight 直接读变量 —— 任意页面都有效。
+  let mx = window.innerWidth / 2;
+  let my = window.innerHeight / 2;
+  let spotRaf = 0;
+
+  function onPointer(e: PointerEvent) {
+    mx = e.clientX;
+    my = e.clientY;
+    if (!spotRaf) spotRaf = requestAnimationFrame(applySpot);
+  }
+  function applySpot() {
+    spotRaf = 0;
+    const r = document.documentElement;
+    r.style.setProperty('--mx', mx + 'px');
+    r.style.setProperty('--my', my + 'px');
+  }
+
+  const reduceMotion = () =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 仅绑定一次（window 跨页面存活），移动端 / 减弱动效不绑
+  if (!reduceMotion()) {
+    window.addEventListener('pointermove', onPointer, { passive: true });
+  }
+
+  // ---------- 滚动揭示 ----------
+  let revealObs: IntersectionObserver | null = null;
+  function setupReveal() {
+    const els = document.querySelectorAll<HTMLElement>('[data-reveal]');
+    if (reduceMotion()) {
+      els.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    if (revealObs) revealObs.disconnect();
+    revealObs = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (en.isIntersecting) {
+            en.target.classList.add('is-visible');
+            revealObs!.unobserve(en.target);
+          }
+        }
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' }
+    );
+    els.forEach((el) => revealObs!.observe(el));
+  }
+
+  // ---------- 封面滚动退场 + 轻微视差 ----------
+  function setupCover() {
+    const cover = document.getElementById('cover');
+    if (!cover || reduceMotion()) return;
+
+    const parallaxEls = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-parallax]')
+    );
+    let raf = 0;
+
+    function onScroll() {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const y = window.scrollY;
+        const h = window.innerHeight;
+        const p = Math.min(Math.max(y / h, 0), 1);
+
+        cover.style.opacity = String(Math.max(0, 1 - p * 1.15));
+        cover.style.transform = `translate3d(0, ${-p * 14}%, 0) scale(${1 + p * 0.05})`;
+        document.body.classList.toggle('cover-passed', p > 0.6);
+
+        for (const el of parallaxEls) {
+          const speed = parseFloat(el.dataset.parallax || '0.04');
+          const r = el.getBoundingClientRect();
+          const offset = r.top + r.height / 2 - h / 2;
+          el.style.transform = `translate3d(0, ${(-offset * speed).toFixed(1)}px, 0)`;
+        }
+      });
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
+  // init 在每次页面加载（含 View Transitions 跳页）重新扫描 DOM
+  function init() {
+    setupReveal();
+    setupCover();
+  }
+
+  if (document.readyState !== 'loading') init();
+  else document.addEventListener('DOMContentLoaded', init);
+
+  // View Transitions 专用：每次换页后重新初始化揭示 / 视差
+  document.addEventListener('astro:page-load', init);
+</script>

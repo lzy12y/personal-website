@@ -1,0 +1,46 @@
+---
+const links = [
+  { href: '/works', label: '作品' },
+  { href: '/ideas', label: '想法' },
+  { href: '/photography', label: '摄影' },
+  { href: '/films', label: '影像' },
+  { href: '/about', label: '关于' },
+];
+const path = Astro.url.pathname;
+---
+
+<header class="nav">
+  <div class="wrap nav__inner">
+    <a href="/" class="nav__brand">工作室<span>／STUDIO</span></a>
+    <nav class="nav__links">
+      {links.map((l) => (
+        <a href={l.href} class={path.startsWith(l.href) ? 'is-active' : ''}>{l.label}</a>
+      ))}
+    </nav>
+  </div>
+</header>
+
+<style>
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    backdrop-filter: blur(10px);
+    background: color-mix(in oklch, var(--bg) 78%, transparent);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .nav__inner { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .nav__brand { font-family: var(--font-display); font-size: 1.1rem; letter-spacing: 0.02em; }
+  .nav__brand span { color: var(--ink-dim); font-size: 0.68rem; letter-spacing: 0.22em; margin-left: 0.45rem; }
+  .nav__links { display: flex; gap: clamp(0.8rem, 0.4rem + 1.5vw, 2rem); }
+  .nav__links a {
+    font-size: 0.85rem; letter-spacing: 0.08em; color: var(--ink-dim);
+    transition: color 0.3s ease; position: relative;
+  }
+  .nav__links a:hover, .nav__links a.is-active { color: var(--ink); }
+  .nav__links a.is-active::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -6px; height: 1px; background: var(--accent);
+  }
+  @media (max-width: 600px) {
+    .nav__brand span { display: none; }
+    .nav__links { gap: 0.9rem; }
+  }
+</style>

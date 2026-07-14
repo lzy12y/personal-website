@@ -1,0 +1,44 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+
+<Base title="关于 / About">
+  <section class="wrap about">
+    <span class="eyebrow">关于</span>
+    <h1 class="display about__title">关于我</h1>
+
+    <div class="about__grid">
+      <div class="about__lead">
+        <p class="about__statement">
+          我目前在深圳从事建筑设计工作三年，主要负责建筑前期的概念设计与创意表达。
+        </p>
+        <p class="marginalia">[ 以上为占位文案，待你替换为真实经历 ]</p>
+      </div>
+
+      <aside class="about__aside">
+        <div class="block">
+          <span class="index-num">立场</span>
+          <p>杂食创作者 — 设计、摄影、影像，都是同一种表达的变体。不设边界。</p>
+        </div>
+        <div class="block">
+          <span class="index-num">联系</span>
+          <p class="marginalia">[ 邮箱 / 微信 / 小红书 / Instagram 待补充 ]</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .about { padding-block: var(--s5); max-width: 1100px; }
+  .about__title { margin: var(--s2) 0 var(--s5); }
+  .about__grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: var(--gutter); align-items: start; }
+  .about__statement { font-family: var(--font-display); font-size: clamp(1.4rem, 1rem + 1.6vw, 2.2rem); line-height: 1.3; margin-bottom: var(--s3); }
+  .about__aside { display: flex; flex-direction: column; gap: var(--s4); border-left: 1px solid var(--line-soft); padding-left: var(--s3); }
+  .block { display: flex; flex-direction: column; gap: 0.5rem; }
+  .block p { color: var(--ink-dim); }
+  @media (max-width: 760px) {
+    .about__grid { grid-template-columns: 1fr; }
+    .about__aside { border-left: 0; padding-left: 0; border-top: 1px solid var(--line-soft); padding-top: var(--s4); }
+  }
+</style>

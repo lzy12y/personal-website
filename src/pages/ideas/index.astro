@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import MediaGrid from '../../components/MediaGrid.astro';
+import { getCollection } from 'astro:content';
+
+const ideas = await getCollection('ideas');
+const items = ideas.map((w, i) => ({
+  href: `/ideas/${w.id}`,
+  title: w.data.title,
+  index: String(i + 1).padStart(2, '0'),
+  meta: w.data.medium ?? '',
+  kind: 'image' as const,
+  label: 'IDEA',
+}));
+---
+
+<Base title="想法 / Ideas">
+  <section class="wrap list">
+    <header class="list__head">
+      <span class="eyebrow">02 — 想法</span>
+      <h1 class="display">想法</h1>
+      <p class="marginalia">短点子卡片。不深读，一眼一个念头。</p>
+    </header>
+    <MediaGrid items={items} />
+  </section>
+</Base>
+
+<style>
+  .list { padding-block: var(--s5); }
+  .list__head { margin-bottom: var(--s5); max-width: 52ch; }
+  .list__head .display { margin: var(--s2) 0; }
+</style>

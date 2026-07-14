@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import MediaGrid from '../../components/MediaGrid.astro';
+import { getCollection } from 'astro:content';
+
+const films = await getCollection('films');
+const items = films.map((w, i) => ({
+  href: `/films/${w.id}`,
+  title: w.data.title,
+  index: String(i + 1).padStart(2, '0'),
+  meta: w.data.medium ?? '',
+  kind: 'video' as const,
+  label: 'FILM',
+}));
+---
+
+<Base title="影像 / Films">
+  <section class="wrap list">
+    <header class="list__head">
+      <span class="eyebrow">04 — 影像</span>
+      <h1 class="display">影像</h1>
+      <p class="marginalia">现实中录制的视频。会动的、未剪辑的、当下的。</p>
+    </header>
+    <MediaGrid items={items} />
+  </section>
+</Base>
+
+<style>
+  .list { padding-block: var(--s5); }
+  .list__head { margin-bottom: var(--s5); max-width: 52ch; }
+  .list__head .display { margin: var(--s2) 0; }
+</style>

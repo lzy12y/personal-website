@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import EntryDetail from '../../components/EntryDetail.astro';
+import { getCollection } from 'astro:content';
+
+export async function getStaticPaths() {
+  const photography = await getCollection('photography');
+  return photography.map((w) => ({ params: { slug: w.id }, props: { entry: w } }));
+}
+const { entry } = Astro.props;
+---
+
+<Base title={entry.data.title}>
+  <EntryDetail entry={entry} kind="image" />
+</Base>

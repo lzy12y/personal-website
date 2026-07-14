@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import MediaGrid from '../../components/MediaGrid.astro';
+import { getCollection } from 'astro:content';
+
+const photography = await getCollection('photography');
+const items = photography.map((w, i) => ({
+  href: `/photography/${w.id}`,
+  title: w.data.title,
+  index: String(i + 1).padStart(2, '0'),
+  meta: w.data.medium ?? '',
+  kind: 'image' as const,
+  label: 'PHOTO',
+}));
+---
+
+<Base title="摄影 / Photography">
+  <section class="wrap list">
+    <header class="list__head">
+      <span class="eyebrow">03 — 摄影</span>
+      <h1 class="display">摄影</h1>
+      <p class="marginalia">镜头下的世界。光、结构、与偶然。</p>
+    </header>
+    <MediaGrid items={items} />
+  </section>
+</Base>
+
+<style>
+  .list { padding-block: var(--s5); }
+  .list__head { margin-bottom: var(--s5); max-width: 52ch; }
+  .list__head .display { margin: var(--s2) 0; }
+</style>

@@ -1,0 +1,34 @@
+---
+import Base from '../../layouts/Base.astro';
+import MediaGrid from '../../components/MediaGrid.astro';
+import { getCollection } from 'astro:content';
+
+const works = await getCollection('works');
+const items = works.map((w, i) => ({
+  href: `/works/${w.id}`,
+  title: w.data.title,
+  index: String(i + 1).padStart(2, '0'),
+  meta: w.data.medium ?? '',
+  kind: 'image' as const,
+  label: 'WORK',
+  cover: w.data.hero ?? w.data.cover,
+  vt: `work-hero-${w.id}`,
+}));
+---
+
+<Base title="作品 / Works">
+  <section class="wrap list">
+    <header class="list__head">
+      <span class="eyebrow">01 — 作品</span>
+      <h1 class="display">作品</h1>
+      <p class="marginalia">建筑前期的概念设计与创意表达。以图纸与视频为主。</p>
+    </header>
+    <MediaGrid items={items} />
+  </section>
+</Base>
+
+<style>
+  .list { padding-block: var(--s5); }
+  .list__head { margin-bottom: var(--s5); max-width: 52ch; }
+  .list__head .display { margin: var(--s2) 0; }
+</style>

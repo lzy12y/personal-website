@@ -1,0 +1,15 @@
+---
+const year = new Date().getFullYear();
+---
+
+<footer class="foot">
+  <div class="wrap foot__inner">
+    <span class="index-num">© {year} — 杂食创作者</span>
+    <span class="marginalia">本地自托管 · 未发布</span>
+  </div>
+</footer>
+
+<style>
+  .foot { border-top: 1px solid var(--line); margin-top: var(--s6); padding-block: var(--s3); }
+  .foot__inner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+</style>
