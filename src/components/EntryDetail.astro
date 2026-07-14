@@ -19,7 +19,7 @@ const vtName = `work-hero-${slug}`;
   <section class="entry-hero">
     <div class="entry-hero__media" transition:name={vtName}>
       <div class="plate" data-label="主图 / HERO"></div>
-      {d.hero && <img src={d.hero} alt={d.title} onerror="this.remove()" />}
+      {d.hero && <img src={d.hero} alt={d.title} data-zoom onerror="this.remove()" />}
     </div>
     <div class="entry-hero__caption wrap">
       <span class="index-num">{year}</span>
@@ -68,7 +68,7 @@ const vtName = `work-hero-${slug}`;
   .entry-hero { position: relative; }
   .entry-hero__media { position: relative; height: 88vh; overflow: hidden; background: var(--bg-2); }
   .entry-hero__media .plate { position: absolute; inset: 0; border: 0; }
-  .entry-hero__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .entry-hero__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
   .entry-hero__caption {
     position: absolute; left: 0; right: 0; bottom: var(--s4);
     display: flex; flex-direction: column; gap: 0.5rem;

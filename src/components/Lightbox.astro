@@ -1,0 +1,198 @@
+---
+// 全屏图片查看器（lightbox）
+// 点击作品详情页中的图（图阵 + 主图）以完整比例展开，解决黄金比裁切看不到全图的问题。
+// 通过 document 事件委托监听，兼容 View Transitions（ClientRouter 跳页不失效）。
+// 键盘：Esc 关闭 / ←→ 切换；点击背景关闭；焦点陷阱 + 关闭后还原焦点。
+---
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="图片查看器">
+  <div class="lb__backdrop"></div>
+  <button class="lb__btn lb__close" type="button" aria-label="关闭 (Esc)">&times;</button>
+  <button class="lb__btn lb__prev" type="button" aria-label="上一张 (←)">&lsaquo;</button>
+  <button class="lb__btn lb__next" type="button" aria-label="下一张 (→)">&rsaquo;</button>
+  <img class="lb__img" alt="" />
+  <p class="lb__cap" aria-live="polite"></p>
+</div>
+
+<style>
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: oklch(10% 0 0 / 0.94);
+    cursor: zoom-out;
+  }
+  .lightbox[hidden] { display: none; }
+  .lb__backdrop { position: absolute; inset: 0; cursor: zoom-out; }
+
+  .lb__img {
+    position: relative;
+    max-width: 92vw;
+    max-height: 86vh;
+    object-fit: contain;
+    cursor: zoom-out;
+    box-shadow: 0 10px 60px rgba(0, 0, 0, 0.5);
+  }
+
+  .lb__btn {
+    position: absolute;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(20, 20, 22, 0.6);
+    color: #fff;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+  .lb__btn:hover {
+    background: rgba(40, 40, 44, 0.85);
+    border-color: rgba(255, 255, 255, 0.5);
+  }
+  .lb__close { top: 18px; right: 18px; }
+  .lb__prev { left: 18px; top: 50%; transform: translateY(-50%); }
+  .lb__next { right: 18px; top: 50%; transform: translateY(-50%); }
+
+  .lb__cap {
+    position: absolute;
+    bottom: 18px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    margin: 0;
+    padding: 0 60px;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 13px;
+    letter-spacing: 0.03em;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lb__btn { transition: none; }
+  }
+
+  :global(body.lb-open) { overflow: hidden; }
+</style>
+
+<script>
+  type Img = HTMLImageElement;
+  const SELECTOR = '[data-zoom]';
+
+  function getLb(): HTMLElement | null {
+    return document.getElementById('lightbox');
+  }
+
+  let set: Img[] = [];
+  let idx = 0;
+  let lastFocused: HTMLElement | null = null;
+
+  function workTitle(): string {
+    const h = document.querySelector('.entry-hero__title') as HTMLElement | null;
+    return (h?.textContent ?? '').trim() || document.title;
+  }
+
+  function render() {
+    const lb = getLb();
+    if (!lb) return;
+    const el = set[idx];
+    if (!el) return;
+    const big = lb.querySelector('.lb__img') as HTMLImageElement;
+    big.src = el.currentSrc || el.src;
+    big.alt = el.alt;
+    const cap = lb.querySelector('.lb__cap') as HTMLElement;
+    cap.textContent = `${workTitle()} · ${String(idx + 1).padStart(2, '0')} / ${String(set.length).padStart(2, '0')}`;
+  }
+
+  function openAt(img: Img) {
+    set = Array.from(document.querySelectorAll<Img>(SELECTOR));
+    const i = set.indexOf(img);
+    idx = i < 0 ? 0 : i;
+    lastFocused = img;
+    const lb = getLb();
+    if (!lb) return;
+    lb.hidden = false;
+    document.body.classList.add('lb-open');
+    render();
+    (lb.querySelector('.lb__close') as HTMLElement)?.focus();
+  }
+
+  function close() {
+    const lb = getLb();
+    if (!lb || lb.hidden) return;
+    lb.hidden = true;
+    document.body.classList.remove('lb-open');
+    lastFocused?.focus();
+    lastFocused = null;
+  }
+
+  function nav(d: number) {
+    if (!set.length) return;
+    idx = (idx + d + set.length) % set.length;
+    render();
+  }
+
+  function onClick(e: Event) {
+    const t = e.target as HTMLElement;
+    const img = t.closest<Img>(SELECTOR);
+    if (!img) return;
+    e.preventDefault();
+    openAt(img);
+  }
+
+  function onLbClick(e: Event) {
+    const lb = getLb();
+    if (!lb || lb.hidden) return;
+    const t = e.target as HTMLElement;
+    if (t === lb || t.classList.contains('lb__backdrop')) close();
+    else if (t.closest('.lb__close')) close();
+    else if (t.closest('.lb__prev')) nav(-1);
+    else if (t.closest('.lb__next')) nav(1);
+  }
+
+  function onKey(e: KeyboardEvent) {
+    const lb = getLb();
+    if (!lb || lb.hidden) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowLeft') nav(-1);
+    else if (e.key === 'ArrowRight') nav(1);
+    else if (e.key === 'Tab') {
+      const f = Array.from(lb.querySelectorAll<HTMLElement>('button'));
+      if (!f.length) return;
+      const first = f[0];
+      const last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  // 事件委托挂在常驻的 document 上，View Transitions 跳页不丢；用 window 标志防重复绑定
+  if (!(window as any).__lbBound) {
+    (window as any).__lbBound = true;
+    document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('astro:before-swap', close);
+  }
+
+  // lightbox 容器每次换页会被重建，需按实例绑定一次
+  function bindLb() {
+    const lb = getLb();
+    if (lb && !lb.dataset.bound) {
+      lb.dataset.bound = '1';
+      lb.addEventListener('click', onLbClick);
+    }
+  }
+  bindLb();
+  document.addEventListener('astro:page-load', bindLb);
+</script>
