@@ -21,13 +21,34 @@ const REPO = 'https://github.com/lzy12y/project-picture.git'
 const TMP = path.join(os.tmpdir(), `pp-sync-${Date.now()}`)
 
 // 作品配置：GitHub 文件夹 → 网站 slug + hero 指定 + 可选视频
+// 图片排布遵循仓库根 IMAGE_ORDER_RULE.md（.hero>.concept>.diagram>.analyze>.render）
 const WORKS = [
   { folder: 'TH',   slug: 'tsinghua-shenzhen-graduate-school', hero: 'TH1.jpg' },
   { folder: 'LH',   slug: 'luohu-culture-museum',              hero: 'hero-1.jpg' },
   { folder: 'ZHKC', slug: 'zhongkai-kechuang-center',          hero: '1.jpg', video: 'zhkc-video/zhkc-video.mp4' },
+  { folder: '32thschool', slug: 'shenzhen-32nd-high-school',   hero: '32th_hero.png' },
+  { folder: 'HY',   slug: 'heyuan-factory-renovation',         hero: 'hero.jpg' },
 ]
 
 const q = (s) => `"${String(s).replace(/"/g, '\\"')}"`
+
+// clone 偶发 TLS 中断（Windows schannel：server closed abruptly），加重试
+function cloneWithRetry(repo, tmp, attempts = 4) {
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      console.log(`[sync] cloning project-picture (attempt ${i}/${attempts}) ...`)
+      execSync(
+        `git -c http.postBuffer=524288000 -c http.lowSpeedLimit=0 clone --depth 1 "${repo}" "${tmp}"`,
+        { stdio: 'inherit' }
+      )
+      return
+    } catch (e) {
+      console.warn(`[sync] clone attempt ${i} failed: ${String(e.message).split('\n')[0]}`)
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+      if (i === attempts) throw e
+    }
+  }
+}
 
 // 解析 design text.txt：容错匹配【字段】（含 ZHKC 笔误「一句话简」无闭合）
 function parseText(file) {
@@ -45,27 +66,45 @@ function parseText(file) {
   }
 }
 
-// 图片排序：数字前缀优先升序，无数字的中文名排后
-function sortImgs(a, b) {
-  const na = a.match(/^(\d+)/)
-  const nb = b.match(/^(\d+)/)
-  if (na && nb) return +na[1] - +nb[1]
-  if (na && !nb) return -1
-  if (!na && nb) return 1
-  return a.localeCompare(b, 'zh')
+// 图片排布规则（见仓库根 IMAGE_ORDER_RULE.md）：
+// 顺序 hero>concept>diagram>analyze>render；缺省不占位；非标准后缀落尾部。
+const ORDER = ['hero', 'concept', 'diagram', 'analyze', 'render']
+function catOf(name) {
+  const base = name.slice(0, name.lastIndexOf('.')) // 去扩展名
+  const i = base.lastIndexOf('.')
+  const cat = i >= 0 ? base.slice(i + 1).toLowerCase() : ''
+  const m = base.match(/(\d+)/)
+  return { cat, num: m ? parseInt(m[1], 10) : Infinity }
+}
+function sortByRule(a, b) {
+  const ca = catOf(a), cb = catOf(b)
+  const ia = ORDER.indexOf(ca.cat), ib = ORDER.indexOf(cb.cat)
+  const aStd = ia >= 0, bStd = ib >= 0
+  if (aStd && bStd) {
+    if (ia !== ib) return ia - ib
+    return (ca.num - cb.num) || a.localeCompare(b, 'zh')
+  }
+  if (aStd) return -1 // 标准类别在前
+  if (bStd) return 1
+  return a.localeCompare(b, 'zh') // 都非标准：按文件名
 }
 
-async function opt(src, dst, w = 1600) {
-  await sharp(src)
+async function opt(src, dstBase, w = 1600) {
+  const img = sharp(src)
     .rotate() // 按 EXIF 自动校正方向
     .resize({ width: w, withoutEnlargement: true })
-    .jpeg({ quality: 82, mozjpeg: true })
-    .toFile(dst)
+  if (/\.png$/i.test(src)) {
+    const out = `${dstBase}.png`
+    await img.png({ quality: 92, compressionLevel: 9 }).toFile(out)
+    return out
+  }
+  const out = `${dstBase}.jpg`
+  await img.jpeg({ quality: 82, mozjpeg: true }).toFile(out)
+  return out
 }
 
 async function run() {
-  console.log('[sync] cloning project-picture (depth 1) ...')
-  execSync(`git clone --depth 1 "${REPO}" "${TMP}"`, { stdio: 'inherit' })
+  cloneWithRetry(REPO, TMP)
 
   for (const w of WORKS) {
     const base = path.join(TMP, w.folder)
@@ -76,24 +115,27 @@ async function run() {
     const imgs = fs
       .readdirSync(imgDir)
       .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
-      .sort(sortImgs)
+      .sort(sortByRule)
 
-    // hero：优先用指定文件，否则首图
-    const heroName = imgs.includes(w.hero) ? w.hero : imgs[0]
-    const rest = imgs.filter((f) => f !== heroName)
+    // hero：配置指定优先 → 找 .hero 后缀 → 首图兜底
+    let heroName = w.hero && imgs.includes(w.hero) ? w.hero : null
+    if (!heroName) {
+      const h = imgs.find((f) => /\.hero\./i.test(f))
+      heroName = h || imgs[0]
+    }
+    const rest = imgs.filter((f) => f !== heroName).sort(sortByRule)
 
     const outDir = path.join(ROOT, 'public/media/works', w.slug)
     fs.rmSync(outDir, { recursive: true, force: true }) // 清空旧图，确保覆盖干净
     fs.mkdirSync(outDir, { recursive: true })
 
-    await opt(path.join(imgDir, heroName), path.join(outDir, 'hero.jpg'))
+    const heroOut = await opt(path.join(imgDir, heroName), path.join(outDir, 'hero'))
 
     const gallery = []
     let i = 1
     for (const f of rest) {
-      const name = `${String(i).padStart(2, '0')}.jpg`
-      await opt(path.join(imgDir, f), path.join(outDir, name))
-      gallery.push(`/media/works/${w.slug}/${name}`)
+      const out = await opt(path.join(imgDir, f), path.join(outDir, String(i).padStart(2, '0')))
+      gallery.push('/media/works/' + w.slug + '/' + path.basename(out))
       i++
     }
 
@@ -120,8 +162,8 @@ async function run() {
       `title: ${q(meta.title)}`,
       `date: ${year}-01-01`,
       meta.role ? `role: ${q(meta.role)}` : '',
-      `summary: ${q(meta.summary)}`,
-      `hero: /media/works/${w.slug}/hero.jpg`,
+      `summary: ${q(meta.summary.replace(/\s*\n\s*/g, ' '))}`,
+      `hero: /media/works/${w.slug}/${path.basename(heroOut)}`,
       'gallery:',
       ...gallery.map((g) => `  - ${g}`),
       videoField,
